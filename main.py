@@ -1867,13 +1867,13 @@ TRUST_THRESHOLD = 5.0
 # TUNABLE SPEED & CONCURRENCY PARAMETERS
 # ------------------------------------------------------------------------------
 MAX_FILE_CARDS = 520
-MCHK_PARALLEL_CARDS = 20         # Balanced concurrency without starving tight RAM
-MCHK_WAVE_DELAY_RANGE = (0.75, 1.3)
+MCHK_PARALLEL_CARDS = 10         # Balanced concurrency without starving tight RAM
+MCHK_WAVE_DELAY_RANGE = (0.75, 1.1)
 SINGLE_CHK_DELAY_RANGE = (0.4, 0.9)
 CONNECT_TIMEOUT = 1.5            # Fails dead/hanging proxies twice as fast
 READ_TIMEOUT = 15.0
 MCHK_POST_READ_TIMEOUT = 25.0
-MAX_PROXY_RETRIES = 6            # Caps worst-case dead-proxy wait (~12s instead of ~48s)
+MAX_PROXY_RETRIES = 10            # Caps worst-case dead-proxy wait (~12s instead of ~48s)
 PROXY_RETRY_BACKOFF_CAP = 0.35
 PROXY_ERROR_COOLDOWN_SEC = 28    # Keeps dead proxies out of rotation slightly longer    # Faster recovery & rotation
 ALLOW_DIRECT_FALLBACK = False    # Set True only if you want DIRECT when proxies fail
