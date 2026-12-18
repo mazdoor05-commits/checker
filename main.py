@@ -4347,7 +4347,11 @@ def _build_detailed_approved_group_message(
     level = str(info.get("level") or "UNKNOWN").upper()
     bank = str(info.get("issuer") or info.get("bank") or "UNKNOWN").upper()
     country = str(info.get("country") or "UNKNOWN").upper()
-    flag = str(info.get("flag") or "🌍")
+    raw_flag = str(info.get("flag") or info.get("country_flag") or "").strip()
+    if not raw_flag or raw_flag == "🌍":
+        cc = str(info.get("country_code") or info.get("iso2") or "").strip()
+        raw_flag = country_code_to_emoji(cc) or "🌍"
+    flag = raw_flag
     vbv = str(info.get("vbv") or "No Info")
     response_text = _extract_response_label(result_detail)
 
@@ -4455,7 +4459,11 @@ def send_approved_hit_alert(
             level = str(info.get("level") or "UNKNOWN").upper()
             bank = str(info.get("issuer") or info.get("bank") or "UNKNOWN").upper()
             country = str(info.get("country") or "UNKNOWN").upper()
-            flag = str(info.get("flag") or "🌍")
+            raw_flag = str(info.get("flag") or info.get("country_flag") or "").strip()
+            if not raw_flag or raw_flag == "🌍":
+                cc = str(info.get("country_code") or info.get("iso2") or "").strip()
+                raw_flag = country_code_to_emoji(cc) or "🌍"
+            flag = raw_flag
             vbv = str(info.get("vbv") or "No Info")
             response_text = _extract_response_label(result_detail)
             credits_remaining = get_balance(user_id) if user_id is not None else "N/A"
