@@ -1,0 +1,11 @@
+pyTelegramBotAPI
+requests
+urllib3
+PySocks
+speedtest-cli
+psutil
+Flask
+httpx[socks]
+python-telegram-bot
+asyncio
+boto3
