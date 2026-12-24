@@ -5344,7 +5344,7 @@ def handle_command(update: Dict[str, Any]) -> None:
     if not text:
         if message_document:
             return
-        send_message(chat_id, "Use /help to see available commands.", user_id=user_id)
+        send_message(chat_id, "", user_id=user_id)
         return
 
     command = text.split(maxsplit=1)[0].lower()
