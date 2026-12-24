@@ -4999,18 +4999,42 @@ def process_mass_check(chat_id: int, user_id: int, entries: List[str], user: Dic
             footer_text = "\n\nChecked by : t.me/NIcotine_xd"
             short_stamp = int(time.time()) % 1000000
 
+            def _send_result_doc(file_path: Path, upload_name: str, caption: str) -> None:
+                with file_path.open("rb") as doc:
+                    resp = BOT_SESSION.post(
+                        f"{API_URL}/sendDocument",
+                        data={"chat_id": int(chat_id), "caption": caption},
+                        files={"document": (upload_name, doc)},
+                        timeout=30,
+                    )
+                try:
+                    payload = resp.json()
+                except Exception:
+                    payload = {"ok": False, "description": resp.text[:300]}
+                if not (resp.ok and payload.get("ok")):
+                    logger.error(
+                        "[MassCheck] sendDocument failed for %s (chat_id=%s, status=%s): %s",
+                        upload_name,
+                        chat_id,
+                        resp.status_code,
+                        payload,
+                    )
+                    send_message(
+                        chat_id,
+                        f"⚠️ Failed to send {upload_name}: {payload.get('description', resp.status_code)}",
+                        parse_mode=None,
+                    )
+
             try:
                 if live_cards_pure:
                     approved_file_path = results_tmp_dir / f"app_{user_id}_{short_stamp}.txt"
                     approved_file_path.write_text("\n".join(live_cards_pure) + footer_text, encoding="utf-8")
                     try:
-                        with approved_file_path.open("rb") as doc:
-                            requests.post(
-                                f"{API_URL}/sendDocument",
-                                data={"chat_id": chat_id, "caption": f"✅ Approved ({len(live_cards_pure)})"},
-                                files={"document": ("app.txt", doc)},
-                                timeout=20,
-                            )
+                        _send_result_doc(
+                            approved_file_path,
+                            "app_card.txt",
+                            f"✅ Approved ({len(live_cards_pure)})",
+                        )
                     finally:
                         approved_file_path.unlink(missing_ok=True)
 
@@ -5018,13 +5042,11 @@ def process_mass_check(chat_id: int, user_id: int, entries: List[str], user: Dic
                     declined_file_path = results_tmp_dir / f"dec_{user_id}_{short_stamp}.txt"
                     declined_file_path.write_text("\n".join(dead_cards_pure) + footer_text, encoding="utf-8")
                     try:
-                        with declined_file_path.open("rb") as doc:
-                            requests.post(
-                                f"{API_URL}/sendDocument",
-                                data={"chat_id": chat_id, "caption": f"❌ Declined ({len(dead_cards_pure)})"},
-                                files={"document": ("dec.txt", doc)},
-                                timeout=20,
-                            )
+                        _send_result_doc(
+                            declined_file_path,
+                            "dec.txt",
+                            f"❌ Declined ({len(dead_cards_pure)})",
+                        )
                     finally:
                         declined_file_path.unlink(missing_ok=True)
             except Exception as file_exc:
