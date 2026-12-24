@@ -4971,8 +4971,9 @@ def process_mass_check(chat_id: int, user_id: int, entries: List[str], user: Dic
 
             total_elapsed = round(time.time() - start_time, 2)
             
-            hits_text = "\n".join(full_approved_list) if full_approved_list else "No hits found."
+            
             final_credits = get_balance(user_id)
+            hits_text = "\n".join(full_approved_list) if full_approved_list else "No hits found."
 
             final_summary = (
                 f"⚡️ 𝐂𝐎𝐂𝐀𝐈𝐍𝐄 𝐂𝐇𝐄𝐂𝐊𝐄𝐑 ⚡️\n\n"
@@ -4987,54 +4988,60 @@ def process_mass_check(chat_id: int, user_id: int, entries: List[str], user: Dic
                 f"🎯 𝐇𝐢𝐭𝐬:\n"
                 f"{hits_text}\n\n"
                 f"─ ─ ─ ─ ─ ─ ─ ─ ─ ─\n"
-                f"🤵 𝗖𝗛𝗘𝗖𝗞𝗘𝗗 𝗕𝗬: {user_mention}| 💵 𝗕𝗔𝗟𝗔𝗡𝗖𝗘: {live_credits_now}\n"
+                f"🤵 𝗖𝗛𝗘𝗖𝗞𝗘𝗗 𝗕𝗬: {user_mention}| 💵 𝗕𝗔𝗟𝗔𝗡𝗖𝗘: {final_credits}\n"
                 f"─ ─ ─ ─ ─ ─ ─ ─ ─ ─\n"
                 f"🤖 𝗕𝗼𝘁 𝗕𝘆 ┊ @GuiltyUser\n\n"
             )
             if batch_message_id is not None:
-                edit_message_text(chat_id, batch_message_id, final_summary, parse_mode=None)
-            # 🌟 GENERATE, SEND, AND SAFELY CLEAN UP RESULT FILES (SHORT NAMES + WRITABLE DIR)
+                try:
+                    edit_message_text(chat_id, batch_message_id, final_summary, parse_mode=None)
+                except Exception as sum_exc:
+                    logger.error("[MassCheck] Failed to edit final summary: %s", sum_exc)
+
             results_tmp_dir = DATA_DIR / "tmp_results"
             results_tmp_dir.mkdir(parents=True, exist_ok=True)
             footer_text = "\n\nChecked by : t.me/NIcotine_xd"
             short_stamp = int(time.time()) % 1000000
 
-            def _send_result_doc(file_path: Path, upload_name: str, caption: str) -> None:
-                with file_path.open("rb") as doc:
-                    resp = BOT_SESSION.post(
-                        f"{API_URL}/sendDocument",
-                        data={"chat_id": int(chat_id), "caption": caption},
-                        files={"document": (upload_name, doc)},
-                        timeout=30,
-                    )
-                try:
-                    payload = resp.json()
-                except Exception:
-                    payload = {"ok": False, "description": resp.text[:300]}
-                if not (resp.ok and payload.get("ok")):
-                    logger.error(
-                        "[MassCheck] sendDocument failed for %s (chat_id=%s, status=%s): %s",
-                        upload_name,
-                        chat_id,
-                        resp.status_code,
-                        payload,
-                    )
+            def _send_result_doc(target_chat: int, file_path: Path, upload_name: str, caption: str) -> bool:
+                raw_bytes = file_path.read_bytes()
+                for attempt in range(1, 4):
+                    try:
+                        resp = requests.post(
+                            f"{API_URL}/sendDocument",
+                            data={"chat_id": int(target_chat), "caption": caption[:1024]},
+                            files={"document": (upload_name, io.BytesIO(raw_bytes), "text/plain")},
+                            timeout=30,
+                        )
+                        payload = resp.json() if resp.content else {"ok": False, "description": "empty response"}
+                        if resp.ok and payload.get("ok"):
+                            logger.info("[MassCheck] Sent %s to chat_id=%s", upload_name, target_chat)
+                            return True
+                        logger.error(
+                            "[MassCheck] sendDocument failed (attempt %d/3) for %s chat_id=%s: %s",
+                            attempt, upload_name, target_chat, payload,
+                        )
+                    except Exception as req_exc:
+                        logger.error(
+                            "[MassCheck] sendDocument exception (attempt %d/3) for %s chat_id=%s: %s",
+                            attempt, upload_name, target_chat, req_exc,
+                        )
+                    time.sleep(0.5 * attempt)
+
+                if int(target_chat) == int(chat_id):
                     send_message(
                         chat_id,
-                        f"⚠️ Failed to send {upload_name}: {payload.get('description', resp.status_code)}",
+                        f"⚠️ Failed to send {upload_name}. Check bot logs for Telegram API error.",
                         parse_mode=None,
                     )
+                return False
 
             try:
                 if live_cards_pure:
                     approved_file_path = results_tmp_dir / f"app_{user_id}_{short_stamp}.txt"
                     approved_file_path.write_text("\n".join(live_cards_pure) + footer_text, encoding="utf-8")
                     try:
-                        _send_result_doc(
-                            approved_file_path,
-                            "app_card.txt",
-                            f"✅ Approved ({len(live_cards_pure)})",
-                        )
+                        _send_result_doc(chat_id, approved_file_path, "app_card.txt", f"✅ Approved ({len(live_cards_pure)})")
                     finally:
                         approved_file_path.unlink(missing_ok=True)
 
@@ -5042,16 +5049,11 @@ def process_mass_check(chat_id: int, user_id: int, entries: List[str], user: Dic
                     declined_file_path = results_tmp_dir / f"dec_{user_id}_{short_stamp}.txt"
                     declined_file_path.write_text("\n".join(dead_cards_pure) + footer_text, encoding="utf-8")
                     try:
-                        _send_result_doc(
-                            declined_file_path,
-                            "dec.txt",
-                            f"❌ Declined ({len(dead_cards_pure)})",
-                        )
+                        _send_result_doc(chat_id, declined_file_path, "dec.txt", f"❌ Declined ({len(dead_cards_pure)})")
                     finally:
                         declined_file_path.unlink(missing_ok=True)
             except Exception as file_exc:
-                logger.error("[MassCheck] Failed to send/cleanup result files: %s", file_exc)
-
+                logger.exception("[MassCheck] Failed to send/cleanup result files: %s", file_exc)
             # 🌟 SEND COMPLETION REPORT & FILE TO GROUP CHAT
             try:
                 group_chat_id = load_api_config().get("GROUP_CHAT_ID", DEFAULT_CONFIG["GROUP_CHAT_ID"])
